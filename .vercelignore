@@ -2,7 +2,9 @@ node_modules
 electron
 build-assets
 release
-scripts
+scripts/*
+!scripts/create-icons.mjs
+!scripts/create-ico.mjs
 .env*
 *firebase-adminsdk*.json
 *-service-account*.json

@@ -24,6 +24,7 @@ export default async function handler(req, res) {
       if (snap.empty) { await checkpoint.set({ after: null }); break; }
       for (const doc of snap.docs) {
         if (doc.data().status === 'active') await service.reconcile(doc.id);
+        if (doc.data().status === 'deleted' && !doc.data().purgedAt) await service.purgeDeleted(doc.id);
         after = doc.id; processed++;
         await checkpoint.set({ after });
         if (Date.now() >= deadline) break;

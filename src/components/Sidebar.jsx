@@ -1,5 +1,6 @@
 import styles from "../styles.module.css";
-import { NAV_ICONS, BrandMark } from "./icons/NavIcons";
+import { NAV_ICONS } from "./icons/NavIcons";
+import BrandLogo, { BrandMark } from "./BrandLogo";
 import { THEME_CONFIG } from "../theme.config.js";
 
 const NAV_ITEMS = [
@@ -33,7 +34,7 @@ function CollapsedBar({ view, setView, onToggle }) {
         padding: "16px 0 12px",
         color: "var(--accent)",
       }}>
-        <BrandMark size={22} glow color="var(--accent)" />
+        <BrandMark size={26} />
       </div>
 
       <div style={{ height: 1, background: "var(--border)", width: "80%", marginBottom: 8 }} />
@@ -131,13 +132,10 @@ export default function Sidebar({ view, setView, levelNum, overallRank, user, on
           {/* Header */}
           <div style={{ padding: "20px 14px 0", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
             <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 5, color: "var(--accent)" }}>
-                <BrandMark size={20} glow color="var(--accent)" />
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "0.12em" }}>
-                  LEVELD
-                </div>
+              <div style={{ marginBottom: 5 }}>
+                <BrandLogo size={28} wordmarkSize={20} />
               </div>
-              <div style={{ fontSize: 10, color: "var(--text-tertiary)", fontFamily: "var(--font-mono)", letterSpacing: "0.06em", paddingLeft: 30 }}>
+              <div style={{ fontSize: 10, color: "var(--text-tertiary)", fontFamily: "var(--font-mono)", letterSpacing: "0.06em", paddingLeft: 36 }}>
                 LV.{levelNum} · {overallRank}
               </div>
             </div>

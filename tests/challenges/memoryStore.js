@@ -29,12 +29,19 @@ class Query {
 class Reference {
   constructor(db, path) { this.db = db; this.path = path; this.id = path.split('/').at(-1); }
   collection(name) { return new Query(this.db, `${this.path}/${name}`); }
+  async listCollections() {
+    const prefix = `${this.path}/`;
+    return [...new Set([...this.db.values.keys()].filter(path => path.startsWith(prefix)).map(path => path.slice(prefix.length).split('/')[0]))].map(name => this.collection(name));
+  }
   async get() { return new Snapshot(this.path, this.db.values.get(this.path)); }
   async set(value) { this.db.values.set(this.path, clone(value)); }
 }
 export class MemoryStore {
   constructor() { this.values = new Map(); this.queue = Promise.resolve(); }
   collection(name) { return new Query(this, name); }
+  async recursiveDelete(ref) {
+    for (const path of this.values.keys()) if (path === ref.path || path.startsWith(`${ref.path}/`)) this.values.delete(path);
+  }
   async runTransaction(fn) {
     const run = this.queue.then(async () => {
       const writes = [];

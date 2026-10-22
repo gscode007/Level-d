@@ -25,8 +25,9 @@ import { initSentry, captureError } from "../src/server/sentry.js";
 import { checkCompletionRateLimit } from "../src/server/ratelimit.js";
 import { applyQualifyingLevel, levelsToNextRank, rankRequirements } from "../src/gamification/rank.js";
 import { evaluateGates, progressionSummary } from "../src/gamification/progression.js";
+import { CHALLENGE_TOOLS, createChallengeHandlers } from "../src/challenges/mcp.js";
 
-const RATE_LIMITED_TOOLS = new Set(["complete_habit", "complete_quest"]);
+const RATE_LIMITED_TOOLS = new Set(["complete_habit", "complete_quest", "complete_challenge_quest"]);
 
 initSentry(); // no-op unless SENTRY_DSN is set
 
@@ -187,6 +188,7 @@ function stampLevelForArc(level, { arcId, rank, sequenceInRank, sequenceInArc })
 
 // ── MCP tool definitions ────────────────────────────────────────────────────
 const TOOLS = [
+  ...CHALLENGE_TOOLS,
   {
     name: "list_goals",
     description: "Lists the user's current goals (habits, milestones, quit-habits) for the active chapter. Returns name, type, category, identities, completion stats, and streak per goal.",
@@ -1142,6 +1144,7 @@ async function toolCompleteQuest(uid, args) {
 }
 
 const HANDLERS = {
+  ...createChallengeHandlers({ db, getUser: async uid => { db(); return admin.auth().getUser(uid); } }),
   list_goals:             toolListGoals,
   get_identity_portrait:  toolGetIdentityPortrait,
   get_weekly_summary:     toolGetWeeklySummary,
@@ -1166,14 +1169,15 @@ function rpcError(id, code, message, data) {
   return { jsonrpc: "2.0", id, error };
 }
 
-async function handleRpc(msg, uid) {
+export async function handleRpc(msg, uid) {
   const { id, method, params } = msg;
 
   if (method === "initialize") {
+    const supported = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
     return rpcResult(id, {
-      protocolVersion: "2024-11-05",
+      protocolVersion: supported.includes(params?.protocolVersion) ? params.protocolVersion : "2025-11-25",
       capabilities: { tools: {} },
-      serverInfo: { name: "level-d", version: "0.1.0" },
+      serverInfo: { name: "level-d", version: "0.2.1" },
     });
   }
 
@@ -1204,7 +1208,7 @@ async function handleRpc(msg, uid) {
     try {
       const result = await handler(uid, toolArgs);
       return rpcResult(id, {
-        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        content: result?.mcpImage ? [result.mcpImage] : [{ type: "text", text: JSON.stringify(result, null, 2) }],
       });
     } catch (e) {
       return rpcResult(id, {
@@ -1219,6 +1223,7 @@ async function handleRpc(msg, uid) {
 
 // ── HTTP handler ────────────────────────────────────────────────────────────
 export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "private, no-store");
   // CORS — claude.ai's connector validator probes from the browser.
   // Allow GET so the liveness probe doesn't 405 (which the UI reports as
   // "couldn't reach the MCP server"). Allow Mcp-Session-Id for the
@@ -1236,10 +1241,10 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     return res.status(200).json({
       name: "level-d",
-      version: "0.1.0",
+      version: "0.2.1",
       protocol: "mcp",
       transport: "streamable-http",
-      notice: "This endpoint speaks MCP JSON-RPC. POST a JSON-RPC message with a Bearer lvld_ token in Authorization.",
+      notice: "MCP JSON-RPC with personal quests and private Challenges tools. Use an authenticated OAuth connector or a personal lvld_ API key.",
     });
   }
 

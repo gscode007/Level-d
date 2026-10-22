@@ -8,6 +8,7 @@
 
 import crypto from "node:crypto";
 import admin from "firebase-admin";
+import { isAllowedRedirectUri } from "../../src/server/oauthClients.js";
 
 function initAdmin() {
   if (admin.apps.length) return;
@@ -36,13 +37,16 @@ export default async function handler(req, res) {
 
   const body = req.body || {};
   const redirectUris = Array.isArray(body.redirect_uris) ? body.redirect_uris.filter(u => typeof u === "string") : [];
-  if (redirectUris.length === 0) {
-    return res.status(400).json({ error: "invalid_redirect_uri", error_description: "redirect_uris is required" });
+  if (redirectUris.length === 0 || redirectUris.length > 10) {
+    return res.status(400).json({ error: "invalid_redirect_uri", error_description: "redirect_uris must list 1-10 URIs" });
+  }
+  if (!redirectUris.every(isAllowedRedirectUri)) {
+    return res.status(400).json({ error: "invalid_redirect_uri", error_description: "redirect_uris must be https, or http on localhost" });
   }
 
   const clientId = "lvldc_" + crypto.randomBytes(16).toString("base64url");
   const now = admin.firestore.FieldValue.serverTimestamp();
-  const clientName = (typeof body.client_name === "string" && body.client_name.trim()) || "unnamed client";
+  const clientName = ((typeof body.client_name === "string" && body.client_name.trim()) || "unnamed client").slice(0, 80);
 
   await admin.firestore().doc(`oauthClients/${clientId}`).set({
     redirectUris,

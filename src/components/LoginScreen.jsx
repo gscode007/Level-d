@@ -1,4 +1,4 @@
-import styles from "../styles.module.css";
+import BrandLogo from "./BrandLogo";
 
 export default function LoginScreen({ onSignIn, error }) {
   return (
@@ -21,22 +21,9 @@ export default function LoginScreen({ onSignIn, error }) {
         animation: "scaleIn 0.4s var(--easing-spring)",
         textAlign: "center",
       }}>
-        {/* Logo mark */}
-        <div style={{
-          width: 44, height: 44, borderRadius: 8,
-          background: "var(--accent-dim)",
-          border: "1px solid var(--accent)",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          margin: "0 auto 26px",
-          fontSize: 18,
-          boxShadow: "0 0 20px var(--accent-glow)",
-        }}>
-          ◈
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 28 }}>
+          <BrandLogo size={48} wordmarkSize={32} />
         </div>
-
-        <p className={styles.eyebrow} style={{ textAlign: "center", marginBottom: 10 }}>
-          Leveld
-        </p>
 
         <h1 style={{
           fontSize: 26, fontWeight: 300,

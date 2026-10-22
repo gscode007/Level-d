@@ -17,6 +17,7 @@ import { appendXpAudit } from "./observability/audit.js";
 import { estimateDocBytes } from "./gamification/docsize.js";
 import styles from "./styles.module.css";
 import LoginScreen from "./components/LoginScreen";
+import { BrandMark } from "./components/BrandLogo";
 import OAuthAuthorize from "./components/OAuthAuthorize";
 import SetupWizard from "./components/SetupWizard";
 import Sidebar from "./components/Sidebar";
@@ -27,6 +28,9 @@ import HistoryView from "./components/HistoryView";
 import ReportsView from "./components/ReportsView";
 import SettingsView from "./components/SettingsView";
 import ChallengesView from "./challenges/ChallengesView.jsx";
+import { useChallengeQuests } from './challenges/useChallengeQuests.js';
+import { challengeApi } from './challenges/client.js';
+import CompletionForm from './challenges/CompletionForm.jsx';
 import QuickNotePopup from "./components/QuickNotePopup";
 import AscensionMoment from "./components/AscensionMoment";
 import ReactiveBackground from "./components/background/ReactiveBackground";
@@ -42,6 +46,10 @@ export default function App() {
   const online = useOnlineStatus();
   // undefined = auth loading, null = signed out, object = signed in
   const [user, setUser]             = useState(undefined);
+  const challengeFeed = useChallengeQuests(user?.uid);
+  const [challengeRecording, setChallengeRecording] = useState(null);
+  const [challengeSaving, setChallengeSaving] = useState(false);
+  useEffect(() => { setChallengeRecording(null); }, [user?.uid]);
   const [state, setState]           = useState(null);
   const [dataLoading, setDataLoading] = useState(false);
   const [authError, setAuthError]   = useState(null);
@@ -791,6 +799,8 @@ export default function App() {
     <>
       {view === "dashboard" && (
         <Dashboard
+          challengeFeed={challengeFeed}
+          onRecordChallenge={setChallengeRecording}
           state={state}
           level={currentLevel}
           overallScore={overallScore}
@@ -816,6 +826,8 @@ export default function App() {
       )}
       {view === "goals" && (
         <GoalsView
+          challengeFeed={challengeFeed}
+          onRecordChallenge={setChallengeRecording}
           level={currentLevel}
           state={state}
           onAddGoal={addGoal}
@@ -876,6 +888,11 @@ export default function App() {
         reduceMotion={state.reduceBackgroundMotion}
       />
       {toast && <div className={styles.toast}>{toast}</div>}
+      {challengeRecording && <div className="ch-page"><CompletionForm key={`${challengeRecording.id}:${challengeRecording.today}`} quest={{ ...challengeRecording, id: challengeRecording.questId }} today={challengeRecording.today} busy={challengeSaving} onClose={() => setChallengeRecording(null)} submit={async input => {
+        setChallengeSaving(true);
+        try { return await challengeApi('complete', { id: challengeRecording.challengeId, ...input }); }
+        finally { setChallengeSaving(false); challengeFeed.refresh(); }
+      }}/></div>}
       {!online && (
         <div style={{
           position: "fixed", bottom: 14, left: "50%", transform: "translateX(-50%)",
@@ -956,6 +973,7 @@ export default function App() {
             boxShadow: "var(--shadow-md), 0 0 0 1px rgba(255,255,255,0.04)",
             pointerEvents: "none",
           }}>
+            <BrandMark size={24} />
             <span style={{ fontSize: 9, fontFamily: "var(--font-mono)", color: "var(--accent)", letterSpacing: "0.1em", fontWeight: 700 }}>
               {view.toUpperCase()}
             </span>

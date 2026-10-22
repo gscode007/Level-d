@@ -92,19 +92,8 @@ export function SettingsIcon(props) {
   );
 }
 
-// Brand mark — replaces the ◈ logo used at the top of the sidebar.
-// A diamond-on-grid suggestion that nods to the rank-mark showpiece.
-export function BrandMark({ size = DEFAULT_SIZE, glow = false, color = "currentColor" }) {
-  return (
-    <Svg size={size} style={{
-      display: "inline-block", flexShrink: 0,
-      filter: glow ? `drop-shadow(0 0 6px ${color})` : undefined,
-    }} stroke={color}>
-      <path d="M12 3 L21 12 L12 21 L3 12 Z" />
-      <circle cx="12" cy="12" r="2.2" fill={color} stroke="none" />
-    </Svg>
-  );
-}
+// Keep the existing import available while sharing the app-wide XP Spark.
+export { BrandMark } from "../BrandLogo";
 
 export const NAV_ICONS = {
   dashboard: DashboardIcon,

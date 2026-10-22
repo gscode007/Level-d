@@ -7,9 +7,14 @@
  * Required env var (set in Vercel project settings):
  *   ANTHROPIC_API_KEY
  *
- * No auth or rate-limit yet — fine for a personal app; add both before
- * exposing this to untrusted users.
+ * Requires a Firebase ID token (Authorization: Bearer) and is rate-limited
+ * per user (10/hour via Upstash; fails open when Upstash isn't configured).
  */
+
+import admin from "firebase-admin";
+import { initAdmin } from "../../src/server/firebaseAdmin.js";
+import { checkAgentRateLimit } from "../../src/server/ratelimit.js";
+import { captureError } from "../../src/server/sentry.js";
 
 const USER_CATEGORIES   = ["Emotional", "Intellectual", "Physical", "Creational", "Self-Care"];
 const HABIT_TEMPLATES   = ["Basic", "Standard", "Intensive", "Precision"];
@@ -31,7 +36,36 @@ export default async function handler(req, res) {
     });
   }
 
-  const { chapterTitle = "", categoryGoals = {}, existingGoalNames = [] } = req.body || {};
+  const authHeader = req.headers["authorization"] || "";
+  const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!idToken) return res.status(401).json({ error: "Please sign in to get suggestions." });
+  let uid;
+  try {
+    initAdmin();
+    uid = (await admin.auth().verifyIdToken(idToken)).uid;
+  } catch (e) {
+    captureError(e, { where: "agent/generate auth" });
+    return res.status(401).json({ error: "Your session expired. Please sign in again." });
+  }
+
+  const { allowed, retryAfter } = await checkAgentRateLimit(uid);
+  if (!allowed) {
+    res.setHeader("Retry-After", String(retryAfter));
+    return res.status(429).json({ error: "You've asked for a lot of suggestions. Try again a bit later." });
+  }
+
+  // Clamp untrusted input so one request can't inflate the prompt (and the bill).
+  const body = req.body || {};
+  const chapterTitle = typeof body.chapterTitle === "string" ? body.chapterTitle.slice(0, 100) : "";
+  const categoryGoals = {};
+  for (const c of USER_CATEGORIES) {
+    const v = body.categoryGoals?.[c];
+    if (typeof v === "string") categoryGoals[c] = v.slice(0, 300);
+  }
+  const existingGoalNames = (Array.isArray(body.existingGoalNames) ? body.existingGoalNames : [])
+    .filter((n) => typeof n === "string")
+    .slice(0, 100)
+    .map((n) => n.slice(0, 80));
 
   // Compact the identity statements so the prompt is short and signal-dense
   const identities = USER_CATEGORIES

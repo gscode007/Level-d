@@ -1,15 +1,16 @@
 import { useEffect, useState, useCallback } from "react";
+import { pendingChallengeQuests } from '../challenges/feed.js';
 import { applyCheckinCommand } from '../checkin/remoteControl.js';
 import { continueCheckinSchedule, inReminderWindow, nextCheckin, nextReminderWindow, normalizeSettings, pendingCheckinQuests, readSchedule, validSnooze } from "../checkin/schedule.js";
 
-export function useStrictCheckin(uid, state, command = null) {
+export function useStrictCheckin(uid, state, command = null, challengeQuests = []) {
   const key = uid ? `leveld-checkin-v1:${uid}` : null;
   const [record, setRecord] = useState(null);
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState("");
   const schedule = record?.key === key ? record.schedule : null;
   const ready = !!(key && state?.setupDone && schedule);
-  const pending = pendingCheckinQuests(state, now);
+  const pending = [...pendingCheckinQuests(state, now), ...pendingChallengeQuests(challengeQuests)];
 
   useEffect(() => {
     if (!key) { setRecord(null); return; }

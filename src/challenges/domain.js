@@ -13,6 +13,13 @@ export const addDays = (day, count) => new Date(Date.parse(`${day}T12:00:00Z`) +
 export const weekday = day => new Date(`${day}T12:00:00Z`).getUTCDay();
 export const weekOf = day => addDays(day, -((weekday(day) + 6) % 7));
 export const nextMonday = day => addDays(weekOf(day), 7);
+export function validateDuration(value) {
+  const days = Number(value);
+  insist(Number.isInteger(days) && days >= 1 && days <= 3650, 'Choose a duration of 1–3650 calendar days.');
+  return days;
+}
+export const endDateAt = (challenge, versions, date) => versionAt(versions, date)?.endDate || challenge.endDate || null;
+export const daysBetween = (start, end) => Math.round((Date.parse(`${end}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86400000);
 export function text(value, label, max = 300) {
   insist(typeof value === 'string' && value.trim() && value.trim().length <= max, `${label} is required (up to ${max} characters).`);
   return value.trim();
@@ -42,12 +49,13 @@ export function validateRules(input) {
   insist(['days', 'weekly'].includes(input.rewardBasis), 'Choose the reward basis.');
   const rewardTarget = Number(input.rewardTarget);
   insist(Number.isInteger(rewardTarget) && rewardTarget >= 1 && rewardTarget <= (input.rewardBasis === 'days' ? 7 : 12), 'Invalid reward target.');
-  return { quests, missedPunishment: text(input.missedPunishment, 'Missed-day commitment'),
+  return { ...(input.durationDays !== undefined ? { durationDays: validateDuration(input.durationDays) } : {}), quests, missedPunishment: text(input.missedPunishment, 'Missed-day commitment'),
     shortfallPunishment: text(input.shortfallPunishment, 'Weekly-shortfall commitment'),
     rewardBasis: input.rewardBasis, rewardTarget, reward: text(input.reward, 'Reward') };
 }
 export function member(challenge, uid) {
   insist(challenge?.members?.includes(uid), 'Only challenge participants have access.', 403);
+  insist(challenge.status !== 'deleted', 'This challenge was deleted.', 404);
 }
 export const assigned = (q, challenge, uid) => q.assignment === 'both' || (q.assignment === 'owner' ? uid === challenge.owner : uid === challenge.members[1]);
 export const due = (q, date) => q.frequency === 'daily' || (q.frequency === 'weekdays' && q.days.includes(weekday(date)));
@@ -57,7 +65,7 @@ export function versionAt(versions, date) {
 export const weeklyStarts = v => v.weeklyStart || (v.effective === weekOf(v.effective) ? v.effective : nextMonday(v.effective));
 export function dayResult(challenge, versions, date, records) {
   const version = versionAt(versions, date);
-  if (!version) return null;
+  if (!version || (version.endDate && date > version.endDate)) return null;
   return { date, versionId: version.id, timezone: challenge.timezone,
     participants: challenge.members.map(uid => {
       const quests = version.rules.quests.filter(q => assigned(q, challenge, uid));
@@ -71,11 +79,12 @@ export function weekResult(challenge, versions, week, records, days) {
   // Activation midweek still permits surge-day rewards, but skips weekly quotas.
   const rewardVersion = version || versionAt(versions, addDays(week, 6));
   if (!rewardVersion) return null;
-  return { week, versionId: rewardVersion.id, timezone: challenge.timezone,
+  const fullWeek = !rewardVersion.endDate || rewardVersion.endDate >= addDays(week, 6);
+  return { week, versionId: rewardVersion.id, timezone: challenge.timezone, closedThrough: fullWeek ? addDays(week, 6) : rewardVersion.endDate, partialFinalWeek: !fullWeek,
     participants: challenge.members.map(uid => {
       const weekly = (version?.rules.quests || []).filter(q => q.frequency === 'weekly' && assigned(q, challenge, uid) && weeklyStarts(version) <= week).map(q => {
         const dates = new Set(records.filter(c => c.uid === uid && c.questId === q.id && c.versionId === version.id && c.date >= week && c.date <= addDays(week, 6)).map(c => c.date));
-        return { questId: q.id, requirement: q.requirement, actual: dates.size, target: q.target, shortfalls: Math.max(0, q.target - dates.size), surge: !!q.extra && dates.size >= q.extra };
+        return { questId: q.id, requirement: q.requirement, actual: dates.size, target: q.target, shortfalls: fullWeek ? Math.max(0, q.target - dates.size) : 0, surge: !!q.extra && dates.size >= q.extra, quotaSkipped: !fullWeek };
       });
       const surgeDays = days.filter(d => d.date >= week && d.date <= addDays(week, 6) && d.participants.some(p => p.uid === uid && p.surgeDay)).length;
       const weeklySurges = weekly.filter(q => q.surge).length;
@@ -97,6 +106,8 @@ export function completionInput(challenge, versions, uid, input, now) {
   insist(!input.date || input.date === date, 'Closed dates cannot be backdated or edited.', 409);
   const version = versionAt(versions, date);
   insist(version, 'Rules have not activated yet.', 409);
+  const endDate = endDateAt(challenge, versions, date);
+  insist(challenge.status !== 'completed' && (!endDate || date <= endDate), 'This challenge has ended. History and unsettled commitments remain available.', 409);
   const quest = version.rules.quests.find(q => q.id === input.questId);
   insist(quest && assigned(quest, challenge, uid), 'This quest is not assigned to you.', 403);
   insist(quest.frequency === 'weekly' || due(quest, date), 'This quest is not due today.');

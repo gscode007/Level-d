@@ -7,13 +7,13 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['icon.svg', 'favicon.ico', 'apple-touch-icon.png'],
       manifest: {
         name: 'Leveld',
         short_name: 'Leveld',
         description: 'Track your progress. Level up your life.',
-        theme_color: '#0B1220',
-        background_color: '#0B1220',
+        theme_color: '#080E1A',
+        background_color: '#080E1A',
         display: 'standalone',
         display_override: ['window-controls-overlay', 'standalone'],
         scope: '/',
@@ -45,6 +45,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // The optional HEIC decoder is fetched only for photos a browser cannot decode.
+        globIgnores: ['**/heic-to-*.js', 'brand/**'],
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,

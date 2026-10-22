@@ -21,10 +21,10 @@ export function initAdmin() {
     } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
       admin.initializeApp({ credential: admin.credential.applicationDefault() });
     } else {
-      throw new Error(
+      throw Object.assign(new Error(
         "No Firebase credentials. Set FIREBASE_PROJECT_ID/CLIENT_EMAIL/PRIVATE_KEY, " +
         "or GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json",
-      );
+      ), { code: "admin/not-configured" });
     }
   }
   return admin.firestore();

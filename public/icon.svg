@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#0B1220"/>
-  <polygon points="256,96 416,256 256,416 96,256" fill="#3B82F6" opacity="0.15"/>
-  <polygon points="256,128 384,256 256,384 128,256" fill="#3B82F6"/>
-  <polygon points="256,208 304,256 256,304 208,256" fill="#0B1220"/>
-  <rect x="248" y="248" width="16" height="16" rx="2" fill="#3B82F6" opacity="0.6"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title"><title id="title">Leveld XP Spark</title><rect width="512" height="512" rx="112" fill="#080E1A"/><g transform="translate(112 39) scale(2.2)"><path fill="#3B82F6" d="M 59 57 L 17 98 Q 15 100 15 104 L 16 131 Q 16 135 20 139 L 61 178 Q 66 183 72 179 L 107 156 L 68 132 Q 59 127 59 117 Z"/><path fill="#3B82F6" d="M 95 111 L 111 121 L 109 153 L 96 134 L 85 123 Z"/><path fill="#FFB547" d="M 100 15 L 68 47 L 78 62 Q 81 66 81 71 L 81 113 Q 81 119 85 122 L 112 92 Q 118 86 116 78 Z"/></g></svg>

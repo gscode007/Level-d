@@ -33,6 +33,39 @@ function getLimiter() {
   return limiter;
 }
 
+// Separate, much tighter budget for /api/agent/generate: every call is a paid
+// Claude request. Same fail-open policy — auth is the primary gate there.
+let agentLimiter;
+let agentInitialized = false;
+
+function getAgentLimiter() {
+  if (agentInitialized) return agentLimiter;
+  agentInitialized = true;
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) { agentLimiter = null; return null; }
+  agentLimiter = new Ratelimit({
+    redis: new Redis({ url, token }),
+    limiter: Ratelimit.slidingWindow(10, "1 h"),
+    prefix: "lvld:agent",
+    analytics: false,
+  });
+  return agentLimiter;
+}
+
+export async function checkAgentRateLimit(uid, deps = {}) {
+  const rl = "limiter" in deps ? deps.limiter : getAgentLimiter();
+  const report = deps.captureError || captureError;
+  if (!rl) return { allowed: true, retryAfter: 0 };
+  try {
+    const { success, reset } = await rl.limit(`u:${uid}`);
+    return toLimitResult(success, reset);
+  } catch (err) {
+    report(err, { where: "checkAgentRateLimit", uid });
+    return { allowed: true, retryAfter: 0 };
+  }
+}
+
 // Pure: map an Upstash result to our { allowed, retryAfter(seconds) } shape.
 export function toLimitResult(success, reset, now = Date.now()) {
   return { allowed: !!success, retryAfter: success ? 0 : Math.max(1, Math.ceil((reset - now) / 1000)) };

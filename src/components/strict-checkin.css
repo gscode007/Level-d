@@ -17,8 +17,6 @@
 .checkin-frame::before { top: -1px; }
 .checkin-frame::after { bottom: -1px; }
 .checkin-eyebrow { display: flex; align-items: center; gap: 9px; font: 10px var(--font-mono, monospace); letter-spacing: .14em; color: var(--accent, #60a5fa); }
-.checkin-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.checkin-dot { width: 7px; height: 7px; border-radius: 1px; transform: rotate(45deg); box-shadow: 0 0 9px #629aff50; }
 .strict-checkin h1 { margin: 20px 0 10px; font-size: 27px; line-height: 1.15; letter-spacing: -.04em; font-weight: 500; }
 .strict-checkin p { color: var(--text-secondary, #a6b4cb); font-size: 13px; line-height: 1.6; margin: 0; }
 .checkin-count { font: 11px var(--font-mono, monospace); margin: 24px 0 10px; color: var(--text-secondary, #a6b4cb); }
@@ -31,6 +29,8 @@
 .checkin-habit-recorded { opacity: .6; cursor: default; }
 .checkin-habit-recorded .checkin-record { color: var(--green, #22c55e); }
 .checkin-habit input { width: 19px; height: 19px; flex-shrink: 0; accent-color: var(--accent, #60a5fa); }
+.checkin-habit > button { min-height: 40px; padding: 8px 10px; border: 1px solid var(--accent, #60a5fa); border-radius: 6px; color: var(--accent, #60a5fa); background: #60a5fa12; cursor: pointer; font: 11px var(--font-mono); flex-shrink: 0; }
+.checkin-habit > button:disabled { opacity: .5; cursor: default; }
 .checkin-habit strong { display: block; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .checkin-habit small, .checkin-habit em { display: block; font-size: 11px; color: var(--text-secondary, #a6b4cb); margin-top: 4px; }
 .checkin-habit em { color: var(--accent, #60a5fa); }

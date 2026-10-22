@@ -22,3 +22,10 @@ Use accessible labels, keyboard focus, responsive layouts and clear error/loadin
 states as required by the Challenges brief. Keep readable body copy, descriptive
 control names and account boundaries intact. Do not replace the existing app's
 navigation or personal workflows during a visual consistency pass.
+
+## Challenges refinement
+Challenges is intentionally a distinct Pact Board within this app. Preserve the
+shared fonts and navigation, while using its own gold/teal participant identity,
+term timeline and finish date. A challenge duration is consecutive calendar days
+from mutual activation, regardless of quest frequency. Expose the same trusted
+participant/approval rules through the existing MCP server for chat control.

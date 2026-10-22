@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { startFixture } from './server.mjs';
 import { verifyClientRules } from './rules.mjs';
 import { verifyTransactions } from './transactions.mjs';
+import { verifyMcp } from './mcp-integration.mjs';
 import { mkDefault } from '../../src/utils.js';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -12,6 +13,7 @@ let browser;
 try {
   await verifyClientRules(fixture.db);
   await verifyTransactions(fixture.db);
+  await verifyMcp(fixture.db);
   for (const name of ['alice', 'bob']) {
     const personal = mkDefault();
     await fixture.db.collection('users').doc(name).set({ ...personal, setupDone: true, preserved: true, timezone: 'UTC', reduceBackgroundMotion: true,
@@ -28,6 +30,7 @@ try {
   await alice.getByLabel('Challenge name').fill('Build together');
   await alice.getByLabel('Partner’s sign-in email').fill('bob@example.com');
   await alice.getByLabel('Agreed timezone (IANA)').fill('UTC');
+  await alice.getByLabel('Challenge duration (calendar days)', { exact: true }).fill('60');
   await alice.getByRole('button', { name: 'Create private invitation' }).click();
   await alice.getByRole('heading', { name: 'Invitation ready' }).waitFor();
   const link = await alice.getByLabel('Invitation link').inputValue(); assert.ok(link.includes('#challenge-invite='));
@@ -38,6 +41,11 @@ try {
   await bob.getByRole('button', { name: 'Propose initial quests and rules' }).waitFor();
   await alice.getByRole('button', { name: /Build together/ }).click();
   await alice.getByRole('button', { name: 'Propose initial quests and rules' }).click();
+  assert.equal(await alice.getByLabel('Total challenge duration (calendar days)', { exact: true }).inputValue(), '60');
+  assert.equal(await alice.getByLabel('Frequency per week (distinct days)', { exact: true }).inputValue(), '7');
+  await alice.getByLabel('Frequency per week (distinct days)', { exact: true }).fill('3');
+  assert.equal(await alice.getByLabel('Frequency', { exact: true }).inputValue(), 'weekly');
+  await alice.getByLabel('Frequency', { exact: true }).selectOption('daily');
   await alice.getByLabel('Requirement', { exact: true }).fill('Read twenty pages');
   await alice.getByLabel('Extra-effort threshold', { exact: true }).fill('Read forty pages');
   await alice.getByLabel('Proof collected at completion').selectOption('checkin');
@@ -50,7 +58,7 @@ try {
   await alice.getByLabel('Extra-effort threshold', { exact: true }).nth(2).fill('Practice for an hour');
   await alice.getByLabel('Frequency', { exact: true }).nth(2).selectOption('weekly');
   await alice.getByLabel('Assigned to').nth(2).selectOption('owner');
-  await alice.getByLabel('Weekly target (distinct days)').fill('4');
+  await alice.getByLabel('Frequency per week (distinct days)', { exact: true }).nth(2).fill('4');
   await alice.getByLabel('Extra frequency (optional)').fill('6');
   await alice.getByLabel('Proof collected at completion').nth(2).selectOption('timer');
   await alice.getByLabel('Punishment for each missed day').fill('Wash the dishes');
@@ -63,6 +71,7 @@ try {
   await bob.getByRole('button', { name: 'Refresh', exact: true }).click();
   await bob.getByRole('button', { name: 'Accept agreement', exact: true }).click();
   await bob.getByRole('heading', { name: 'Your quests today' }).waitFor();
+  assert.ok(await bob.getByText('60 calendar days · every quest', { exact: true }).isVisible());
   await alice.getByRole('button', { name: 'Refresh', exact: true }).click();
   await alice.getByRole('heading', { name: 'Your quests today' }).waitFor();
   await alice.getByRole('button', { name: 'Record', exact: true }).nth(0).click();
@@ -124,12 +133,62 @@ try {
       const style = getComputedStyle(el); return { family: style.fontFamily, size: style.fontSize, weight: style.fontWeight };
     });
     assert.deepEqual(challengeType, questsType, 'Challenges title must use the same typography as Quests');
+    const shared = shell.getByRole('region', { name: "Today's challenge quests" });
+    await shared.getByText('Read twenty pages', { exact: true }).waitFor();
+    assert.equal(await shared.getByText('Practice music', { exact: true }).count(), name === 'alice' ? 1 : 0);
+    if (name === 'alice') {
+      await shared.getByRole('button', { name: 'Record challenge quest: Read twenty pages', exact: true }).click();
+      await shell.getByLabel('Check-in proof').fill('Recorded from my Quests tab.');
+      await shell.getByRole('button', { name: 'Record completion', exact: true }).click();
+      await shared.getByRole('button', { name: 'Recorded challenge quest: Read twenty pages', exact: true }).waitFor();
+      await shell.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await shell.getByRole('region', { name: "Today's challenge quests" }).getByText('Read twenty pages', { exact: true }).waitFor();
+    }
     const personal = (await fixture.db.collection('users').doc(name).get()).data();
     assert.equal(personal.preserved, true); assert.equal(personal.quests[0].status, 'pending'); assert.ok(Object.values(personal.catScores).every(score => score === 0));
     await shell.close();
   }
+  const widget = await bobContext.newPage(); widget.on('pageerror', e => errors.push(e.message));
+  await widget.addInitScript(() => localStorage.setItem('leveld-checkin-v1:bob', JSON.stringify({ settings: { enabled: true, intervalMinutes: 120, startHour: 0, endHour: 24 }, active: true, nextAt: Date.now() })));
+  await widget.goto('http://127.0.0.1:5175/tests/challenges/index.html?actor=bob&widget=1');
+  await widget.getByRole('button', { name: 'Record challenge quest: Take a walk', exact: true }).waitFor();
+  await widget.getByRole('button', { name: 'Record challenge quest: Take a walk', exact: true }).click();
+  await widget.getByLabel('Private photo proof').setInputFiles({ name: 'widget-proof.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII=', 'base64') });
+  await widget.getByRole('button', { name: 'Record completion', exact: true }).click();
+  await widget.getByRole('dialog', { name: 'Record completion', exact: true }).waitFor({ state: 'detached' });
+  await widget.waitForFunction(() => { const button = document.querySelector('button[aria-label="Record challenge quest: Take a walk"]'); return !button || button.disabled; });
+  assert.equal(await widget.getByText('Practice music', { exact: true }).count(), 0);
+  await widget.screenshot({ path: 'test-results/challenges/widget-shared.png', fullPage: true });
+  await widget.close();
+  await bob.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await bob.getByRole('button', { name: 'View private photo', exact: true }).waitFor();
+  const personalAfterWidget = (await fixture.db.collection('users').doc('bob').get()).data();
+  assert.equal(personalAfterWidget.quests[0].status, 'pending'); assert.ok(Object.values(personalAfterWidget.catScores).every(score => score === 0));
   assert.deepEqual(errors, []);
   console.log('PASS: Real emulator-authenticated two-account browser flow: invitation, agreement, all proof types, closure, settlement, refresh, rejection, history, desktop/mobile.');
+  await alice.getByRole('button', { name: 'All challenges', exact: false }).click();
+  await alice.getByRole('button', { name: '+ Create challenge', exact: true }).click();
+  await alice.getByLabel('Challenge name').fill('Disposable pact');
+  await alice.getByLabel('Partner’s sign-in email').fill('bob@example.com');
+  await alice.getByRole('button', { name: 'Create private invitation' }).click();
+  await alice.getByRole('heading', { name: 'Invitation ready' }).waitFor();
+  await alice.getByRole('button', { name: /Disposable pact/ }).click();
+  await alice.getByRole('button', { name: 'Delete challenge', exact: true }).click();
+  await alice.getByRole('dialog', { name: 'Delete challenge?' }).waitFor();
+  await alice.getByRole('button', { name: 'Keep challenge', exact: true }).click();
+  await alice.getByRole('dialog').waitFor({ state: 'detached' });
+  await alice.getByRole('button', { name: 'Delete challenge', exact: true }).click();
+  await alice.getByRole('button', { name: 'Permanently delete', exact: true }).click();
+  await alice.getByRole('dialog').waitFor({ state: 'detached' });
+  await alice.getByRole('button', { name: /Build together/ }).waitFor();
+  await alice.getByRole('button', { name: /Disposable pact/ }).waitFor({ state: 'detached' });
+  assert.equal(await bob.getByRole('button', { name: 'Delete challenge', exact: true }).count(), 0);
+  fixture.setTime('2026-10-07T12:00:00Z');
+  await alice.getByRole('button', { name: /Build together/ }).click();
+  await alice.getByText('The 72-hour deletion window has closed.', { exact: false }).waitFor();
+  assert.equal(await alice.getByRole('button', { name: 'Delete challenge', exact: true }).count(), 0);
+  assert.deepEqual(errors, []);
+  console.log('PASS: Browser deletion cancellation, confirmation, list removal, partner restrictions and 72-hour cutoff.');
 } catch (error) {
   await mkdir('test-results/challenges', { recursive: true });
   if (browser) for (const [i, context] of browser.contexts().entries()) for (const page of context.pages()) {

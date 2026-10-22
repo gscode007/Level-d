@@ -12,6 +12,7 @@ import WeeklyCheckin from "./WeeklyCheckin";
 import TrialPanel from "./TrialPanel";
 import FreshArcHero from "./FreshArcHero";
 import ArcTrajectory from "./ArcTrajectory";
+import ChallengeQuestList from '../challenges/ChallengeQuestList.jsx';
 
 /**
  * Dashboard — restructured (Phase 4) into two zones:
@@ -30,6 +31,7 @@ export default function Dashboard({
   onResistQuit, onSuccumbQuit, onGoToGoals,
   checkinDue, weeklyVotes, onCompleteCheckin, onSkipCheckin,
   historicalCatScores,
+  challengeFeed, onRecordChallenge,
 }) {
   const isMobile = useIsMobile();
   const [selectedCat, setSelectedCat] = useState(null);
@@ -153,6 +155,7 @@ export default function Dashboard({
           onGoToGoals={onGoToGoals}
         />
       )}
+      <ChallengeQuestList feed={challengeFeed} onRecord={onRecordChallenge}/>
 
       {/* ── Zone divider ──────────────────────────────────────────────────── */}
       <div

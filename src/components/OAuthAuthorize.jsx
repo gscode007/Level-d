@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { auth } from "../firebase";
 import styles from "../styles.module.css";
 import LoginScreen from "./LoginScreen";
+import BrandLogo from "./BrandLogo";
 
 /* ──────────────────────────────────────────────────────────────────────────
    OAuthAuthorize — the user-facing "Allow Claude to access Level-d?" page.
@@ -26,11 +27,34 @@ export default function OAuthAuthorize({ user, onSignIn, signInError }) {
   // show a flat error rather than a half-functional form.
   const paramError = validateParams(params);
 
+  // Who is asking, and is redirect_uri one they registered? Until this
+  // resolves we render nothing actionable, so Deny can't become an open redirect.
+  const [client, setClient]           = useState(null);
+  const [clientError, setClientError] = useState(null);
+
   useEffect(() => {
     document.title = "Authorize · Level-d";
   }, []);
 
+  useEffect(() => {
+    if (paramError) return;
+    const q = new URLSearchParams({ client_id: params.clientId, redirect_uri: params.redirectUri });
+    fetch(`/api/oauth/client?${q}`)
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (r.status === 404) throw new Error("This app isn't registered with Level-d.");
+        if (!r.ok) throw new Error(data?.error || "Couldn't verify the app requesting access.");
+        if (!data.registered) throw new Error("This app's return address doesn't match what it registered, so we stopped here to keep your account safe.");
+        setClient(data);
+      })
+      .catch((e) => setClientError(e.message || String(e)));
+  }, [paramError, params.clientId, params.redirectUri]);
+
   if (paramError) return <FailScreen heading="Invalid authorization request" message={paramError} />;
+  if (clientError) return <FailScreen heading="Can't authorize this app" message={clientError} />;
+  if (!client) return <FailScreen heading="Checking the app…" message="One moment while we verify who is asking for access." />;
+
+  const appName = client.verified ? "Claude" : client.clientName;
 
   if (!user) {
     return (
@@ -41,7 +65,7 @@ export default function OAuthAuthorize({ user, onSignIn, signInError }) {
           fontSize: 12, color: "var(--text-tertiary)",
           fontFamily: "var(--font-mono)", letterSpacing: "0.06em",
         }}>
-          Sign in to authorize <strong style={{ color: "var(--accent)" }}>Claude</strong> for your Level-d account
+          Sign in to authorize <strong style={{ color: "var(--accent)" }}>{appName}</strong> for your Level-d account
         </div>
         <LoginScreen onSignIn={onSignIn} error={signInError} />
       </div>
@@ -90,13 +114,27 @@ export default function OAuthAuthorize({ user, onSignIn, signInError }) {
   return (
     <div className={styles.setupWrap}>
       <div className={styles.setupCard} style={{ maxWidth: 460, padding: "36px 36px 32px" }}>
+        <div style={{ marginBottom: 24 }}><BrandLogo size={28} wordmarkSize={20} /></div>
         <p className={styles.eyebrow}>OAuth Authorize</p>
         <h1 className={styles.setupH} style={{ marginBottom: 12 }}>
-          Allow <span style={{ color: "var(--accent)" }}>Claude</span> to read &amp; write your Level-d data?
+          Allow <span style={{ color: "var(--accent)" }}>{appName}</span> to read &amp; write your Level-d data?
         </h1>
         <p className={styles.setupDesc} style={{ marginBottom: 18 }}>
-          Granting access lets Claude see your quests, identities, weekly votes, and create or complete goals on your behalf.
+          Granting access lets {appName} see your quests, identities, weekly votes, and create or complete goals on your behalf.
+          {" "}You'll be sent back to <strong style={{ color: "var(--text-primary)" }}>{client.redirectHost}</strong>.
         </p>
+
+        {!client.verified && (
+          <div role="alert" style={{
+            padding: "10px 14px", marginBottom: 18,
+            background: "rgba(239,68,68,0.06)",
+            border: "1px solid rgba(239,68,68,0.25)",
+            borderRadius: 6,
+            fontSize: 12, color: "var(--red)", lineHeight: 1.45,
+          }}>
+            Unverified app. This isn't Claude's official connector. Only allow it if you set it up yourself and recognise {client.redirectHost}.
+          </div>
+        )}
 
         <div style={{
           padding: "12px 14px", marginBottom: 18,
@@ -169,6 +207,7 @@ function FailScreen({ heading, message }) {
   return (
     <div className={styles.setupWrap}>
       <div className={styles.setupCard} style={{ maxWidth: 460 }}>
+        <div style={{ marginBottom: 24 }}><BrandLogo size={28} wordmarkSize={20} /></div>
         <p className={styles.eyebrow}>OAuth</p>
         <h1 className={styles.setupH} style={{ marginBottom: 12 }}>{heading}</h1>
         <p className={styles.setupDesc}>{message}</p>
@@ -198,6 +237,9 @@ function validateParams(p) {
   if (p.codeChallengeMethod && p.codeChallengeMethod !== "S256") {
     return `Unsupported code_challenge_method=${p.codeChallengeMethod} (only S256 is supported).`;
   }
-  try { new URL(p.redirectUri); } catch { return "redirect_uri is not a valid URL."; }
+  let redirect;
+  try { redirect = new URL(p.redirectUri); } catch { return "redirect_uri is not a valid URL."; }
+  // Blocks javascript:/data: URIs, which deny() would otherwise execute on this origin.
+  if (redirect.protocol !== "https:" && redirect.protocol !== "http:") return "redirect_uri must use http or https.";
   return null;
 }

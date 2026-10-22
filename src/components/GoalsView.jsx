@@ -9,6 +9,7 @@ import QuestSheet from "./QuestSheet";
 import AgentSuggestModal from "./AgentSuggestModal";
 import EmptyHint from "./EmptyHint";
 import HabitCalendar from "./HabitCalendar";
+import ChallengeQuestList from '../challenges/ChallengeQuestList.jsx';
 
 export default function GoalsView({
   level, state, onAddGoal, onAddGoals, onDeleteGoal, onEditGoal,
@@ -18,6 +19,7 @@ export default function GoalsView({
   quests = [], onAddQuest, onCompleteQuest, onDeleteQuest,
   addOpen, setAddOpen, addType, setAddType,
   aiAgentEnabled,
+  challengeFeed, onRecordChallenge,
 }) {
   const [initialFrequency, setInitialFrequency] = useState(7);
   const [agentOpen, setAgentOpen] = useState(false);
@@ -85,6 +87,7 @@ export default function GoalsView({
         </div>
       )}
 
+      <ChallengeQuestList feed={challengeFeed} onRecord={onRecordChallenge}/>
       {/* Category strip */}
       <div className={styles.catStrip} style={{
         flexWrap: "nowrap",

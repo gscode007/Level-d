@@ -10,7 +10,7 @@ const q = (id, more = {}) => ({ id, requirement: id, frequency: 'daily', days: [
 const rules = quests => ({ quests, missedPunishment: 'Chore', shortfallPunishment: 'Extra chore', rewardBasis: 'days', rewardTarget: 1, reward: 'Movie' });
 async function setup(quests = [q('x')], initial = '2026-10-04T12:00:00Z') {
   let now = Date.parse(initial); const db = new MemoryStore(); const service = new ChallengeService(db, () => now);
-  const created = await service.create(a, { title: 'Together', email: b.email, timezone: 'UTC', requestId: 'create1' });
+  const created = await service.create(a, { title: 'Together', durationDays: 28, email: b.email, timezone: 'UTC', requestId: 'create1' });
   await service.invitation(b, { token: created.token, accept: true });
   await service.propose(a, { id: created.id, requestId: 'initial', rules: rules(quests) });
   await service.review(b, { id: created.id, proposalId: 'initial', accept: true });
@@ -18,7 +18,7 @@ async function setup(quests = [q('x')], initial = '2026-10-04T12:00:00Z') {
 }
 test('two-account workflow, email-bound private invitations, third-person access denied', async () => {
   const db = new MemoryStore(); const service = new ChallengeService(db, () => Date.parse('2026-10-04T12:00Z'));
-  const input = { title: 'Secret quest', email: b.email, timezone: 'UTC', requestId: 'create1' };
+  const input = { title: 'Secret quest', durationDays: 28, email: b.email, timezone: 'UTC', requestId: 'create1' };
   const [one, retry] = await Promise.all([service.create(a, input), service.create(a, input)]);
   assert.deepEqual(one, retry);
   assert.equal((await service.list(outsider)).challenges.length, 0);
@@ -35,10 +35,10 @@ test('two-account workflow, email-bound private invitations, third-person access
 });
 test('expired and declined invitations cannot be redeemed', async () => {
   const db = new MemoryStore(); let now = Date.parse('2026-10-01T00:00Z'); const service = new ChallengeService(db, () => now);
-  const expired = await service.create(a, { title: 'X', email: b.email, timezone: 'UTC', requestId: 'x' });
+  const expired = await service.create(a, { title: 'X', durationDays: 28, email: b.email, timezone: 'UTC', requestId: 'x' });
   now += 7 * 86400000;
   await assert.rejects(service.invitation(b, { token: expired.token, accept: true }), /expired/);
-  const declined = await service.create(a, { title: 'Y', email: b.email, timezone: 'UTC', requestId: 'y' });
+  const declined = await service.create(a, { title: 'Y', durationDays: 28, email: b.email, timezone: 'UTC', requestId: 'y' });
   await service.invitation(b, { token: declined.token, accept: false });
   await assert.rejects(service.invitation(b, { token: declined.token, accept: true }), /declined/);
 });

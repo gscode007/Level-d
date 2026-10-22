@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { auth } from "../firebase";
 import { CAT_META } from "../constants";
 import { calcBaseXP } from "../utils";
 import styles from "../styles.module.css";
@@ -24,15 +25,19 @@ export default function AgentSuggestModal({ level, existingGoalNames, onAddGoals
     setLoading(true);
     setError(null);
 
-    fetch("/api/agent/generate", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        chapterTitle: level.title || "",
-        categoryGoals: level.categoryGoals || {},
-        existingGoalNames: existingGoalNames || [],
-      }),
-    })
+    Promise.resolve(auth.currentUser?.getIdToken())
+      .then((idToken) => fetch("/api/agent/generate", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(idToken ? { authorization: `Bearer ${idToken}` } : {}),
+        },
+        body: JSON.stringify({
+          chapterTitle: level.title || "",
+          categoryGoals: level.categoryGoals || {},
+          existingGoalNames: existingGoalNames || [],
+        }),
+      }))
       .then(async (r) => {
         const data = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(data?.error || `Request failed (${r.status})`);

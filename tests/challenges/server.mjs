@@ -4,6 +4,7 @@ import { createServer } from 'vite';
 import admin from 'firebase-admin';
 import { createHandler } from '../../api/challenges/index.js';
 import { ChallengeService } from '../../src/challenges/service.js';
+import mcpHandler from '../../api/mcp.js';
 export async function startFixture() {
   if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) throw new Error('Both Firebase emulators are required.');
   const projectId = 'demo-leveld-challenges';
@@ -17,12 +18,12 @@ export async function startFixture() {
   const db = admin.firestore();
   const handler = createHandler({ getDatabase: () => db, createService: database => new ChallengeService(database, () => now) });
   const middleware = async (req, res, next) => {
-    if (req.url !== '/api/challenges') return next();
+    if (!['/api/challenges', '/api/mcp'].includes(req.url)) return next();
     let body = ''; for await (const chunk of req) { body += chunk; if (body.length > 240000) { res.statusCode = 413; res.end(); return; } }
-    req.body = body;
+    req.body = req.url === '/api/mcp' ? JSON.parse(body) : body;
     res.status = code => { res.statusCode = code; return res; };
     res.json = value => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(value)); return res; };
-    await handler(req, res);
+    await (req.url === '/api/mcp' ? mcpHandler : handler)(req, res);
   };
   const server = await createServer({ plugins: [{ name: 'challenge-test-api', configureServer(vite) { vite.middlewares.use(middleware); } }], server: { host: '127.0.0.1', port: 5175, strictPort: true } });
   await server.listen();

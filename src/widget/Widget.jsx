@@ -6,9 +6,16 @@ import { useStrictCheckin } from '../hooks/useStrictCheckin.js';
 import StrictCheckin from '../components/StrictCheckin.jsx';
 import { recordWidgetHabit, recordWidgetQuest, addWidgetQuest } from './data.js';
 import SideQuestForm from './SideQuestForm.jsx';
+import { useChallengeQuests } from '../challenges/useChallengeQuests.js';
+import { challengeApi } from '../challenges/client.js';
+import ChallengeQuestList from '../challenges/ChallengeQuestList.jsx';
+import CompletionForm from '../challenges/CompletionForm.jsx';
+import BrandLogo from '../components/BrandLogo';
 
 export default function Widget() {
   const [user, setUser] = useState(undefined);
+  const challengeFeed = useChallengeQuests(user?.uid);
+  const [challengeRecording, setChallengeRecording] = useState(null);
   const [state, setState] = useState(null);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
@@ -16,7 +23,7 @@ export default function Widget() {
   const [busy, setBusy] = useState(null);
   const wasActive = useRef(false);
   const inFlight = useRef(false);
-  const checkin = useStrictCheckin(user?.uid, state, state?.checkinControl);
+  const checkin = useStrictCheckin(user?.uid, state, state?.checkinControl, challengeFeed.quests);
   useEffect(() => {
     if (!user?.uid || !state?.setupDone || !checkin.schedule) return;
     const publish = () => updateDoc(doc(db, 'users', user.uid), {
@@ -28,7 +35,7 @@ export default function Widget() {
   }, [user?.uid, state?.setupDone, checkin.schedule, checkin.active]);
   useEffect(() => window.leveldDesktop?.onOpenSettings?.(() => setExpanded(true)), []);
 
-  useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setState(null); setError(''); }), []);
+  useEffect(() => onAuthStateChanged(auth, next => { setUser(next); setState(null); setChallengeRecording(null); setError(''); }), []);
   useEffect(() => {
     if (!user) { setLoading(user === undefined); return; }
     setLoading(true);
@@ -56,6 +63,7 @@ export default function Widget() {
     finally { setBusy(null); }
   }
   async function complete(goalId, options = {}) {
+    if (options.challenge) { setChallengeRecording(options.challenge); return; }
     if (inFlight.current) return;
     if (!navigator.onLine) { setError('You’re offline. Reconnect to record this quest, or choose a later check-in.'); return; }
     inFlight.current = true; setBusy(goalId); setError('');
@@ -79,7 +87,7 @@ export default function Widget() {
   return (
     <div className={`widget-shell ${open || checkin.active ? 'widget-open' : ''}`}>
       <header className="widget-header">
-        <span className="widget-mark">◇</span><strong>LEVEL’D</strong>
+        <BrandLogo size={22} wordmarkSize={16} />
         {open && !checkin.active && <button className="widget-toggle" onClick={() => setExpanded(false)}>Done</button>}
       </header>
       {open && !checkin.active && <section className="widget-panel">
@@ -94,6 +102,7 @@ export default function Widget() {
           <p>Next check-in: {next}. Record your quests, continue with your schedule, or optionally choose a different time when it appears.</p>
           <button className="widget-primary" disabled={!checkin.pending.length} onClick={() => { setError(''); checkin.checkNow(); }}>Check in now</button>
           <SideQuestForm state={state} onAdd={addQuest} busy={!!busy} />
+          <ChallengeQuestList feed={challengeFeed} onRecord={setChallengeRecording} busy={!!busy}/>
           <label className="widget-setting">Every
             <select aria-label="Check-in interval" value={checkin.schedule?.settings.intervalMinutes || 120}
               onChange={event => checkin.configure({ intervalMinutes: Number(event.target.value) })}>
@@ -120,8 +129,14 @@ export default function Widget() {
         {(error || checkin.error) && <p role="alert" className="widget-error">{error || checkin.error}</p>}
         {user && <footer><span>{user.email}</span><button onClick={() => signOut(auth).catch(() => setError('Could not sign out. Try again.'))}>Sign out</button></footer>}
       </section>}
-      {checkin.active && <StrictCheckin checkin={{ ...checkin, error: error || checkin.error }} onComplete={complete} busyGoalId={busy}
+      {checkin.active && <StrictCheckin checkin={{ ...checkin, error: error || checkin.error || challengeFeed.error }} onComplete={complete} busyGoalId={busy}
         extraContent={<SideQuestForm state={state} onAdd={addQuest} busy={!!busy} />} />}
+      {challengeRecording && <div className="ch-page"><CompletionForm key={`${challengeRecording.id}:${challengeRecording.today}`} quest={{ ...challengeRecording, id: challengeRecording.questId }} today={challengeRecording.today} busy={!!busy} onClose={() => setChallengeRecording(null)} submit={async input => {
+        if (inFlight.current) throw new Error('Wait for the current save to finish.');
+        inFlight.current = true; setBusy(challengeRecording.id);
+        try { return await challengeApi('complete', { id: challengeRecording.challengeId, ...input }); }
+        finally { inFlight.current = false; setBusy(null); challengeFeed.refresh(); }
+      }}/></div>}
     </div>
   );
 }

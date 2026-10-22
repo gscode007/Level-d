@@ -1,0 +1,13 @@
+Tool: built-in image_gen
+Reference: leveld-logo-round-3.png
+
+Use case: logo-brand / palette revision.
+Asset type: Leveld logo concept comparison, revised to match the current app.
+Input image: the attached three-row Leveld logo board is the EDIT TARGET.
+Primary request: Recolor this board to use the actual app palette. Preserve all three logo concepts, exact wordmark spelling "leveld", lettering shapes, icon silhouettes, proportions, row numbering 01 02 03, panel arrangement, and spacious layout. Change only the colors and surface rendering. Flat crisp vector-like presentation.
+Exact app colors from src/index.css: background #080E1A; panel surface #131F35; nested surface #18263C; primary text #E8EEFF; secondary text #7A93B4; accent #3B82F6. These are the ONLY colors to use.
+Top row: background #080E1A; main italic wordmark #E8EEFF with only its final sliced d in #3B82F6. App tile at right #131F35 with the same sliced d in #3B82F6; number 01 in #7A93B4.
+Middle row: background #131F35; linked ld monogram #3B82F6, wordmark #E8EEFF. App tile #080E1A with the same monogram #3B82F6; number 02 in #7A93B4.
+Bottom row: background #080E1A; fluid folded growth mark #3B82F6, wordmark #E8EEFF. App tile #18263C with the same mark #3B82F6; number 03 in #7A93B4.
+Preserve the exact graphical cutouts by using the new corresponding background colors. Thin subtle row separators #18263C.
+Mood: quiet dark navy celestial productivity app, restrained blue accents, high-contrast pale lettering. No orange, no mint, no forest green, no cream, no warm white panels, no additional colors, no gradients, no glow, no textures, no redesign or new symbols. Output the complete revised board with all three rows fully visible.

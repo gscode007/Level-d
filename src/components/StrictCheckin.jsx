@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import BrandLogo from "./BrandLogo";
 import "./strict-checkin.css";
 
 export default function StrictCheckin({ checkin, onComplete, busyGoalId = null, extraContent = null }) {
@@ -41,23 +42,23 @@ export default function StrictCheckin({ checkin, onComplete, busyGoalId = null, 
     <dialog ref={dialog} className="strict-checkin" aria-labelledby="checkin-title" aria-describedby="checkin-description"
       onCancel={event => event.preventDefault()} onKeyDown={keepFocusInside}>
       <div className="checkin-frame" aria-hidden="true" />
-      <div className="checkin-eyebrow"><span className="checkin-dot" /> LEVEL’D · QUEST CHECKPOINT</div>
+      <div className="checkin-eyebrow"><BrandLogo size={24} wordmarkSize={16} /><span>· QUEST CHECKPOINT</span></div>
       <h1 id="checkin-title">Your quest log awaits.</h1>
       <p id="checkin-description">Already did it? Record it here. Still to do? Continue with your schedule or choose a different time.</p>
       <div className="checkin-count">{checkin.pending.length} {checkin.pending.length === 1 ? "quest" : "quests"} to record</div>
       <div className="checkin-habits">
-        {[...displayedHabits.filter(goal => goal.type !== 'sideQuest'), ...displayedHabits.filter(goal => goal.type === 'sideQuest')].map(goal => (
-          <label className={`checkin-habit${pendingIds.has(keyOf(goal)) ? "" : " checkin-habit-recorded"}${goal.type === 'sideQuest' ? ' checkin-side-quest' : ''}`} key={keyOf(goal)}>
-            <input type="checkbox" checked={!pendingIds.has(keyOf(goal))} disabled={!!busyGoalId || !pendingIds.has(keyOf(goal))} onChange={() => onComplete(goal.id, { suppressNote: true, sideQuest: goal.type === 'sideQuest' })} />
+        {[...displayedHabits.filter(goal => goal.type !== 'sideQuest'), ...displayedHabits.filter(goal => goal.type === 'sideQuest')].map(goal => { const Row = goal.type === 'challenge' ? 'div' : 'label'; return (
+          <Row className={`checkin-habit${pendingIds.has(keyOf(goal)) ? "" : " checkin-habit-recorded"}${goal.type === 'sideQuest' ? ' checkin-side-quest' : ''}`} key={keyOf(goal)}>
+            {goal.type === 'challenge' ? <button type="button" disabled={!!busyGoalId || !pendingIds.has(keyOf(goal))} aria-label={`Record challenge quest: ${goal.name}`} onClick={() => onComplete(goal.id, { challenge: goal })}>Record</button> : <input type="checkbox" checked={!pendingIds.has(keyOf(goal))} disabled={!!busyGoalId || !pendingIds.has(keyOf(goal))} onChange={() => onComplete(goal.id, { suppressNote: true, sideQuest: goal.type === 'sideQuest' })} />}
             <span><strong>{goal.name}</strong>
-              <small>{goal.type === 'sideQuest'
+              <small>{goal.type === 'challenge' ? `Challenge / ${goal.challengeTitle} · ${goal.frequency === 'weekly' ? `${goal.weeklyCount}/${goal.target} days this week` : goal.frequency === 'daily' ? '7 days / week' : `${goal.days.length} selected days / week`} · ${goal.timezone}` : goal.type === 'sideQuest'
                 ? `Side Quest / ${goal.category} · +${goal.xp || 0} XP${goal.signature ? ' · Signature' : ''}`
                 : `${(goal.frequency || 7) === 7 ? 'Daily Quest' : 'Weekly Quest'} / ${goal.category}${(goal.frequency || 7) < 7 ? ` · ${goal.frequency} times / week` : ' · Daily'}`}</small>
               {goal.anchor?.cue && <em>{goal.anchor.cue}</em>}
             </span>
-            <span className="checkin-record">{busyGoalId === goal.id ? "Saving…" : pendingIds.has(keyOf(goal)) ? "Done" : "Recorded"}</span>
-          </label>
-        ))}
+            <span className="checkin-record">{busyGoalId === goal.id ? "Saving…" : pendingIds.has(keyOf(goal)) ? goal.type === 'challenge' ? 'Pending' : "Done" : "Recorded"}</span>
+          </Row>
+        ); })}
       </div>
       <div className="checkin-later">
         <button className="checkin-continue" type="button" disabled={!!busyGoalId}

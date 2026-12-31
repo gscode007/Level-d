@@ -3,6 +3,7 @@ import styles from "../styles.module.css";
 import { useIsMobile } from "../hooks/useIsMobile";
 import ApiKeysModal from "./ApiKeysModal";
 import CheckinSettings from './CheckinSettings.jsx';
+import NotificationSettings from './NotificationSettings.jsx';
 
 /**
  * Settings view — collects everything that used to be jammed into the
@@ -66,6 +67,10 @@ export default function SettingsView({
 
       <Section title="Desktop check-ins">
         <CheckinSettings uid={user.uid} />
+      </Section>
+
+      <Section title="Phone notifications">
+        <NotificationSettings uid={user.uid} />
       </Section>
       {/* ── Appearance ──────────────────────────────────────────────────── */}
       <Section title="Appearance">

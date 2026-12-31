@@ -306,9 +306,6 @@ function ErrorBlock({ message, onRetry }) {
       <p style={{ fontSize: 11, color: "var(--text-secondary)", marginBottom: 12, lineHeight: 1.5, fontFamily: "var(--font-mono)" }}>
         {message}
       </p>
-      <p style={{ fontSize: 10, color: "var(--text-tertiary)", lineHeight: 1.5 }}>
-        If this is your first time, you may need to set <code>ANTHROPIC_API_KEY</code> in your Vercel project env vars.
-      </p>
       <button
         onClick={onRetry}
         className={styles.ghostBtn}

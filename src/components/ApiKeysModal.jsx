@@ -67,7 +67,7 @@ export default function ApiKeysModal({ onClose }) {
     navigator.clipboard.writeText(revealed.key).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
-    }).catch(() => {});
+    }).catch(() => setError("Couldn't copy automatically. Select the key above and copy it manually."));
   }
 
   return (

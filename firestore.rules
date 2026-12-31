@@ -9,7 +9,16 @@ service cloud.firestore {
       match /arcs/{id} { allow read, write: if request.auth != null && request.auth.uid == uid; }
       match /completions/{id} { allow read, write: if request.auth != null && request.auth.uid == uid; }
       match /xpAudit/{id} { allow read, write: if request.auth != null && request.auth.uid == uid; }
+      // Lives outside the user doc so full-state dashboard saves never drop tokens.
+      match /pushDevices/{id} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+          && request.resource.data.token is string && request.resource.data.token.size() < 4096;
+      }
     }
+    // Reminder delivery bookkeeping, written only by the dispatch cron.
+    match /pushState/{document=**} { allow read, write: if false; }
     match /challenges/{document=**} { allow read, write: if false; }
     match /challengeInvites/{document=**} { allow read, write: if false; }
     match /challengeJobs/{document=**} { allow read, write: if false; }

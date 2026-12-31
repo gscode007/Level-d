@@ -13,6 +13,7 @@ import { applyQualifyingLevel, levelsToNextRank } from "./gamification/rank.js";
 import { getTier, THEME_CONFIG } from "./theme.config.js";
 import { resolveTimeZone, detectTimeZone, tzToday, tzYesterday } from "./gamification/time.js";
 import { captureError } from "./observability/sentry.js";
+import { refreshPush } from "./notifications/push.js";
 import { appendXpAudit } from "./observability/audit.js";
 import { estimateDocBytes } from "./gamification/docsize.js";
 import styles from "./styles.module.css";
@@ -108,7 +109,10 @@ export default function App() {
   // ── Auth listener + handle redirect result ────────────────────────────────
   useEffect(() => {
     // Pick up the result if we came back from a redirect sign-in
-    getRedirectResult(auth).catch(() => {});
+    getRedirectResult(auth).catch(e => {
+      captureError(e, { where: "getRedirectResult" });
+      setAuthError("Sign-in didn't finish. Please try again.");
+    });
     return onAuthStateChanged(auth, u => setUser(u || null));
   }, []);
 
@@ -226,6 +230,12 @@ export default function App() {
         setRefreshKey(key => key + 1);
       }
     }, error => captureError(error, { where: "widgetSync" }));
+  }, [user?.uid]);
+
+  // Keep this device's push token current so quest reminders keep arriving.
+  useEffect(() => {
+    if (!user?.uid) return;
+    refreshPush(user.uid).catch(error => captureError(error, { where: "refreshPush" }));
   }, [user?.uid]);
 
   // Phase 10: fetch the catScores from the level completed `levelsBack` levels

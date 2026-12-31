@@ -14,7 +14,9 @@
 import admin from "firebase-admin";
 import { initAdmin } from "../../src/server/firebaseAdmin.js";
 import { checkAgentRateLimit } from "../../src/server/ratelimit.js";
-import { captureError } from "../../src/server/sentry.js";
+import { initSentry, captureError } from "../../src/server/sentry.js";
+
+initSentry(); // no-op unless SENTRY_DSN is set
 
 const USER_CATEGORIES   = ["Emotional", "Intellectual", "Physical", "Creational", "Self-Care"];
 const HABIT_TEMPLATES   = ["Basic", "Standard", "Intensive", "Precision"];
@@ -23,6 +25,7 @@ const DIFFICULTIES      = ["Easy", "Medium", "Hard"];
 const FREQUENCIES       = [2, 3, 4, 5, 6, 7];
 
 const MODEL = "claude-haiku-4-5-20251001";
+const UNAVAILABLE = "Suggestions are unavailable right now. Please try again later.";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -31,9 +34,10 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({
-      error: "ANTHROPIC_API_KEY is not set in Vercel env vars. Run `vercel env add ANTHROPIC_API_KEY` and redeploy.",
-    });
+    // Operator misconfiguration: tell Sentry (and the logs), not the user.
+    console.error("ANTHROPIC_API_KEY is not set");
+    await captureError(new Error("ANTHROPIC_API_KEY is not set"), { where: "agent/generate" });
+    return res.status(503).json({ error: UNAVAILABLE });
   }
 
   const authHeader = req.headers["authorization"] || "";
@@ -148,7 +152,8 @@ export default async function handler(req, res) {
 
     if (!r.ok) {
       const errBody = await r.text();
-      return res.status(502).json({ error: `Claude API error ${r.status}`, detail: errBody });
+      await captureError(new Error(`Claude API error ${r.status}`), { where: "agent/generate", body: errBody.slice(0, 2000) });
+      return res.status(502).json({ error: UNAVAILABLE });
     }
 
     const data = await r.json();
@@ -156,16 +161,15 @@ export default async function handler(req, res) {
 
     const suggestions = parseClaudeJson(text);
     if (!suggestions) {
-      return res.status(502).json({
-        error: "Could not parse JSON from Claude response",
-        raw: text,
-      });
+      await captureError(new Error("Could not parse JSON from Claude response"), { where: "agent/generate", raw: text.slice(0, 2000) });
+      return res.status(502).json({ error: "We couldn't put suggestions together this time. Please try again." });
     }
 
     const cleaned = sanitize(suggestions);
     return res.status(200).json(cleaned);
   } catch (e) {
-    return res.status(500).json({ error: "Agent request failed", detail: String(e) });
+    await captureError(e, { where: "agent/generate" });
+    return res.status(500).json({ error: UNAVAILABLE });
   }
 }
 

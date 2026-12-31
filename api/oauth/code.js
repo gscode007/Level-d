@@ -22,6 +22,9 @@
 
 import crypto from "node:crypto";
 import admin from "firebase-admin";
+import { initSentry, captureError } from "../../src/server/sentry.js";
+
+initSentry(); // no-op unless SENTRY_DSN is set
 
 const CODE_TTL_MS = 5 * 60 * 1000; // 5 minutes per OAuth 2.1 recommendation
 
@@ -56,7 +59,8 @@ export default async function handler(req, res) {
   try {
     initAdmin();
   } catch (e) {
-    return res.status(500).json({ error: e.message });
+    await captureError(e, { where: "oauth/code init" });
+    return res.status(500).json({ error: "Authorization is unavailable right now. Please try again later." });
   }
 
   const { idToken, clientId, redirectUri, codeChallenge, codeChallengeMethod, state, scope } = req.body || {};
@@ -71,7 +75,10 @@ export default async function handler(req, res) {
 
   // 1. Validate user
   const { uid, error: authErr } = await uidFromIdToken(idToken);
-  if (authErr) return res.status(401).json({ error: authErr });
+  if (authErr) {
+    await captureError(new Error(authErr), { where: "oauth/code auth" });
+    return res.status(401).json({ error: "Your session expired. Please sign in again." });
+  }
 
   // 2. Validate client + redirect_uri match
   const clientSnap = await admin.firestore().doc(`oauthClients/${clientId}`).get();

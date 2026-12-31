@@ -14,6 +14,13 @@
 
 import crypto from "node:crypto";
 import admin from "firebase-admin";
+import { initSentry, captureError } from "../src/server/sentry.js";
+
+initSentry(); // no-op unless SENTRY_DSN is set
+
+// Errors safe to show the user verbatim carry an HTTP status; anything else is
+// an internal failure that gets logged and replaced with a generic message.
+const clientError = (status, message) => Object.assign(new Error(message), { status });
 
 // initAdmin must run before any admin.auth() / admin.firestore() call, or
 // the SDK throws app/no-app. Previously this lived only inside db(), but
@@ -99,10 +106,10 @@ async function generateKey(uid, label) {
 }
 
 async function revokeKey(uid, keyId) {
-  if (!keyId) throw new Error("keyId is required");
+  if (!keyId) throw clientError(400, "keyId is required");
   const userRef = db().doc(`users/${uid}/apiKeys/${keyId}`);
   const snap = await userRef.get();
-  if (!snap.exists) throw new Error("Key not found");
+  if (!snap.exists) throw clientError(404, "Key not found");
   const { hash } = snap.data();
 
   const batch = db().batch();
@@ -125,9 +132,13 @@ export default async function handler(req, res) {
     initAdmin();
     authResult = await authenticateUser(req);
   } catch (e) {
-    return res.status(500).json({ error: e.message });
+    await captureError(e, { where: "keys init" });
+    return res.status(500).json({ error: "API keys are unavailable right now. Please try again later." });
   }
-  if (authResult.error) return res.status(401).json({ error: authResult.error });
+  if (authResult.error) {
+    await captureError(new Error(authResult.error), { where: "keys auth" });
+    return res.status(401).json({ error: "Your session expired. Please sign in again." });
+  }
   const uid = authResult.uid;
 
   const { action, label, keyId } = req.body || {};
@@ -138,6 +149,8 @@ export default async function handler(req, res) {
     if (action === "revoke")   return res.status(200).json(await revokeKey(uid, keyId));
     return res.status(400).json({ error: `Unknown action: ${action}. Use list, generate, or revoke.` });
   } catch (e) {
-    return res.status(500).json({ error: String(e.message || e) });
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    await captureError(e, { where: `keys ${action}`, uid });
+    return res.status(500).json({ error: "Something went wrong with your API keys. Please try again." });
   }
 }

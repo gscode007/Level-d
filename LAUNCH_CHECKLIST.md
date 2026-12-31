@@ -26,14 +26,19 @@ Working list from [LAUNCH_REVIEW.md](LAUNCH_REVIEW.md). Updated after each fix. 
   - [ ] Later: `firebase-admin` 13 → 14 (clears 8 moderates; major bump, needs Node ≥22, which Vercel's default 24 satisfies). Test the MCP and challenge APIs after
 - [x] Add CI: `.github/workflows/ci.yml` runs `npm ci`, `npm test`, `npm run build`, and fails on critical prod vulns
   - [ ] **You:** commit the untracked files the build needs (`src/brand/`, `src/components/BrandLogo.jsx`, `src/challenges/*.js` and the new tests, `public/brand/`, etc.), or CI fails on first push
-- [ ] Wrap `<App>` in `Sentry.ErrorBoundary` with a friendly fallback
-- [ ] Replace silent `catch {}` with visible errors
-  - [ ] `src/challenges/ChallengeDetail.jsx:30, 31, 51` (check whether `mutate` already sets an error state)
-  - [ ] `src/components/ApiKeysModal.jsx:70`
-- [ ] Clean up error copy
-  - [ ] `AgentSuggestModal.jsx` "set ANTHROPIC_API_KEY…" hint → "Suggestions are unavailable right now."
-  - [ ] `api/agent/generate.js` stops passing Anthropic's raw error body (`detail`) to the client
-  - [ ] `api/keys.js:53`, `api/oauth/code.js`: log real errors to Sentry, return generic messages
+- [x] Error boundary: new `src/components/ErrorBoundary.jsx` wraps `<App>` in `main.jsx`, reports to Sentry, and shows "Your progress is saved. Reload" instead of a white screen
+  - [ ] **You:** check the fallback once in the browser (e.g. temporarily `throw` in a component)
+- [x] Silent `catch {}` blocks
+  - [x] `ChallengeDetail.jsx:30, 31, 51`: no change needed. `mutate()` already sets the error, and the page shows it in a `role="alert"` box
+  - [x] `ApiKeysModal.jsx`: failed copy now tells the user to copy manually
+  - [x] `App.jsx` `getRedirectResult`: a failed Google redirect sign-in now shows "Sign-in didn't finish" and reports to Sentry (previously silent)
+- [x] Clean up error copy
+  - [x] `AgentSuggestModal.jsx`: removed the "set ANTHROPIC_API_KEY" hint
+  - [x] `api/agent/generate.js`: missing key → 503 "Suggestions are unavailable right now"; Claude API errors and bad JSON no longer return `detail`/`raw` to the client; real cause goes to Sentry
+  - [x] `api/keys.js`: init and token failures → generic messages, logged to Sentry; "Key not found" / "keyId is required" kept as 404/400
+  - [x] `api/oauth/code.js`: init and token failures → generic messages, logged to Sentry. Malformed-request 400s kept for integrators
+  - [x] Fixed: `initSentry()` is now called in `generate.js`, `keys.js` and `oauth/code.js`. Before, only `mcp.js` called it, so `captureError` in other functions silently did nothing
+  - [ ] **You:** set `SENTRY_DSN` in Vercel production so these reports actually arrive
 - [ ] Shrink bundles: load `heic-to` only via `import()` on HEIC pick; `React.lazy` the challenges view
 
 ## Minor

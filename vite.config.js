@@ -48,6 +48,8 @@ export default defineConfig({
         // The optional HEIC decoder is fetched only for photos a browser cannot decode.
         globIgnores: ['**/heic-to-*.js', 'brand/**'],
         cleanupOutdatedCaches: true,
+        // Push + notification click handlers for quest reminders.
+        importScripts: ['push-sw.js'],
         skipWaiting: true,
         clientsClaim: true,
         // Serve the cached app shell for offline navigations so the PWA opens

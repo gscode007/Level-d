@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { USER_CATEGORIES, CAT_META, HABIT_TEMPLATES, MILESTONE_TEMPLATES, DIFFICULTY_MULTIPLIER, SMART_TEMPLATE, FREQUENCY_OPTIONS } from "../constants";
 import { calcBaseXP } from "../utils";
 import { DEFAULT_GAMIFICATION_CONFIG } from "../gamification.config.js";
+import { parseReminderTime } from "../notifications/reminders.js";
 import styles from "../styles.module.css";
 
 const EMPTY_ANCHOR = { cue: "", location: "", action: "", prep: "" };
@@ -29,6 +30,9 @@ export default function AddSheet({ type, initialFrequency = 7, editing, onAdd, o
   const [template, setTemplate] = useState(editing?.template || SMART_TEMPLATE["Emotional"][effectiveType] || "Standard");
   const [difficulty, setDiff]   = useState(editing?.difficulty || "Medium");
   const [frequency, setFreq]    = useState(editing?.frequency || initialFrequency);
+  // Optional "HH:MM" in the account timezone. A timed quest gets one push at
+  // that time and stays completable for the rest of the day.
+  const [reminderTime, setReminderTime] = useState(editing?.reminderTime || "");
   const [steps, setSteps]       = useState(
     editing?.milestoneSteps?.map(s => ({ name: s.name, completed: s.completed })) || [{ name: "" }, { name: "" }]
   );
@@ -105,6 +109,10 @@ export default function AddSheet({ type, initialFrequency = 7, editing, onAdd, o
     return { target: target.slice(0, 80), multiplier: m > 0 ? m : DEFAULT_GAMIFICATION_CONFIG.surge.defaultMultiplier };
   }
 
+  function packReminderTime() {
+    return parseReminderTime(reminderTime) === null ? null : reminderTime;
+  }
+
   function handleSubmit() {
     if (!name.trim()) return;
     const extras = packExtras();
@@ -128,6 +136,7 @@ export default function AddSheet({ type, initialFrequency = 7, editing, onAdd, o
       if (!isQuit && effectiveType === "habitual") patch.identities = identities;
       // surge: explicit object when set, explicit null when cleared
       if (!isQuit && effectiveType === "habitual") patch.surge = surge;
+      if (!isQuit && effectiveType === "habitual") patch.reminderTime = packReminderTime();
       onUpdate(patch);
       return;
     }
@@ -144,6 +153,7 @@ export default function AddSheet({ type, initialFrequency = 7, editing, onAdd, o
     const base = { name: name.trim(), category: cat, template, difficulty, type: effectiveType, frequency, ...extras };
     if (identities) base.identities = identities;
     if (surge) base.surge = surge;
+    if (effectiveType === "habitual" && packReminderTime()) base.reminderTime = packReminderTime();
     if (effectiveType === "milestone") {
       const validSteps = steps.filter(s => s.name.trim()).map(s => ({ name: s.name.trim(), completed: false }));
       if (validSteps.length === 0) return;
@@ -333,6 +343,36 @@ export default function AddSheet({ type, initialFrequency = 7, editing, onAdd, o
                 STREAK TRACKS CONSECUTIVE WEEKS WHERE TARGET IS MET
               </p>
             )}
+          </div>
+        )}
+
+        {/* Reminder time (habits only) */}
+        {!isQuit && effectiveType === "habitual" && (
+          <div style={{ marginBottom: 14 }}>
+            <label className={styles.fLbl} htmlFor="quest-reminder-time">
+              Reminder time{" "}
+              <span style={{ color: "var(--text-tertiary)", fontWeight: 400, textTransform: "none", letterSpacing: "0.02em" }}>
+                — optional
+              </span>
+            </label>
+            <div style={{ display: "flex", gap: 6 }}>
+              <input
+                id="quest-reminder-time"
+                type="time"
+                className={styles.fInput}
+                style={{ flex: 1 }}
+                value={reminderTime}
+                onChange={e => setReminderTime(e.target.value)}
+              />
+              {reminderTime && (
+                <button type="button" onClick={() => setReminderTime("")} className={styles.ghostBtn}>Clear</button>
+              )}
+            </div>
+            <p style={{ fontSize: 9, color: "var(--text-tertiary)", fontFamily: "var(--font-mono)", marginTop: 5, letterSpacing: "0.04em" }}>
+              {reminderTime
+                ? "NOTIFIES AT THIS TIME · STILL COUNTS ANY TIME TODAY"
+                : "NO TIME · INCLUDED IN PERIODIC REMINDERS"}
+            </p>
           </div>
         )}
 
